@@ -14,7 +14,7 @@ Para um ambiente técnico e focado em automação de infraestrutura (IaC), a mel
 # Documentação Técnica: Autenticação Estruturada GitHub (SSH + CLI)
 
 Esta documentação descreve o procedimento de provisionamento de credenciais Git em ambientes Linux baseados em múltiplas distribuições, utilizando o protocolo **Ed25519** para criptografia de chave pública e a **GitHub CLI (`gh`)** para gerenciamento de identidade.
-## Script Universal (Debian/Mint e Fedora)
+## Script multi-distro (Debian, Ubuntu, Fedora, Bazzite)
 
 ```bash
 #!/bin/bash
@@ -24,20 +24,51 @@ EMAIL="guilhermect@tutanota.com"
 NOME="Guilherme Conti Teixeira"
 KEY_PATH="$HOME/.ssh/id_ed25519"
 
-echo "[INFO] Iniciando provisionamento do ambiente (Debian/Fedora)..."
+REPOS=(
+    "git@github.com:contivenv/Vault_tecnologias_guilherme.git"
+    "git@github.com:contivenv/pos-ciber-usp.git"
+    "git@github.com:contivenv/CompTIA-Security-.git"
+)
+
+echo "[INFO] Iniciando provisionamento do ambiente (Debian/Fedora/Bazzite)..."
 
 # 1. Detecção de SO e Instalação de Dependências
-if command -v apt &> /dev/null; then
+if command -v rpm-ostree &> /dev/null; then
+    echo "[INFO] Sistema atômico detectado (Bazzite/Silverblue/Kinoite)."
+
+    if ! command -v git &> /dev/null; then
+        echo "[INFO] git não encontrado. Instalando via rpm-ostree..."
+        sudo rpm-ostree install git
+        NEEDS_REBOOT=1
+    fi
+
+    if ! command -v gh &> /dev/null; then
+        if command -v brew &> /dev/null; then
+            echo "[INFO] Instalando gh via Homebrew (não precisa reiniciar)..."
+            brew install gh
+        else
+            echo "[INFO] Homebrew ausente. Instalando gh via rpm-ostree..."
+            sudo rpm-ostree install gh
+            NEEDS_REBOOT=1
+        fi
+    fi
+
+    if [ "$NEEDS_REBOOT" = "1" ]; then
+        echo "[WARN] Pacotes adicionados ao sistema base. Reinicie o PC e execute o script novamente."
+        exit 0
+    fi
+
+elif command -v apt &> /dev/null; then
     echo "[INFO] Gerenciador de pacotes APT detectado (Base Debian/Mint/Ubuntu)."
-    echo "[INFO] Atualizando repositórios e instalando dependências..."
     sudo apt update
     sudo apt install -y git gh
+
 elif command -v dnf &> /dev/null; then
     echo "[INFO] Gerenciador de pacotes DNF detectado (Base Fedora/RHEL)."
-    echo "[INFO] Instalando dependências..."
     sudo dnf install -y git gh
+
 else
-    echo "[ERROR] Sistema operacional não suportado por este script (apt/dnf não encontrados)."
+    echo "[ERROR] Sistema não suportado (rpm-ostree/apt/dnf não encontrados)."
     echo "[ERROR] Instale o git e o gh manualmente e execute o script novamente."
     exit 1
 fi
@@ -48,9 +79,10 @@ git config --global user.name "$NOME"
 git config --global user.email "$EMAIL"
 
 # 3. Geração de Par de Chaves SSH Ed25519
+mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
 if [ ! -f "$KEY_PATH" ]; then
     echo "[INFO] Gerando chave SSH Ed25519..."
-    ssh-keygen -t ed25519 -C "$EMAIL" -f "$KEY_PATH" -N "" 
+    ssh-keygen -t ed25519 -C "$EMAIL" -f "$KEY_PATH" -N ""
 else
     echo "[WARN] Chave SSH já detectada no sistema."
 fi
@@ -60,7 +92,7 @@ echo "[INFO] Inicializando agente SSH..."
 eval "$(ssh-agent -s)"
 ssh-add "$KEY_PATH"
 
-# 5. Autenticação GitHub CLI (Fluxo de Terminal)
+# 5. Autenticação GitHub CLI
 echo "[INFO] Iniciando autenticação."
 echo "[INSTRUÇÃO] Siga os passos no terminal e utilize o Device Code gerado."
 echo "------------------------------------------------------"
@@ -71,23 +103,50 @@ else
     exit 1
 fi
 
-# 6. Definição Manual de Caminho e Clonagem
+# 6. Validação da conexão SSH com o GitHub
 echo "------------------------------------------------------"
-read -p "[PROMPT] Insira o caminho absoluto para salvar o Vault (ex: /home/usuario/Estudos): " TARGET_PATH
-
-# Expande o til (~) para o caminho absoluto da home do usuário atual
-TARGET_PATH="${TARGET_PATH/#\~/$HOME}"
-
-if [ -d "$TARGET_PATH" ]; then
-    echo "[INFO] Diretório existente detectado. Acessando..."
+echo "[INFO] Validando conexão SSH com o GitHub..."
+SSH_TEST=$(ssh -o StrictHostKeyChecking=accept-new -T git@github.com 2>&1)
+if echo "$SSH_TEST" | grep -q "successfully authenticated"; then
+    echo "[SUCCESS] Conexão SSH validada."
 else
-    echo "[INFO] Criando novo diretório: $TARGET_PATH"
-    mkdir -p "$TARGET_PATH"
+    echo "[ERROR] Falha na validação SSH:"
+    echo "$SSH_TEST"
+    exit 1
 fi
 
-cd "$TARGET_PATH" || exit
-echo "[INFO] Clonando repositório em: $(pwd)"
-git clone git@github.com:contivenv/CompTIA-Security-.git .
+# 7. Descoberta da pasta Documentos/Documents
+DOCS_DIR="$(xdg-user-dir DOCUMENTS 2>/dev/null)"
+
+if [ -z "$DOCS_DIR" ] || [ "$DOCS_DIR" = "$HOME" ] || [ ! -d "$DOCS_DIR" ]; then
+    if [ -d "$HOME/Documentos" ]; then
+        DOCS_DIR="$HOME/Documentos"
+    elif [ -d "$HOME/Documents" ]; then
+        DOCS_DIR="$HOME/Documents"
+    else
+        DOCS_DIR="$HOME/Documents"
+        mkdir -p "$DOCS_DIR"
+    fi
+fi
+echo "[INFO] Pasta de destino: $DOCS_DIR"
+
+# 8. Clonagem dos repositórios
+cd "$DOCS_DIR" || exit 1
+
+for REPO in "${REPOS[@]}"; do
+    NOME_REPO="$(basename "$REPO" .git)"
+
+    if [ -d "$DOCS_DIR/$NOME_REPO/.git" ]; then
+        echo "[WARN] $NOME_REPO já existe. Pulando."
+    else
+        echo "[INFO] Clonando $NOME_REPO..."
+        if git clone "$REPO"; then
+            echo "[SUCCESS] $NOME_REPO clonado."
+        else
+            echo "[ERROR] Falha ao clonar $NOME_REPO."
+        fi
+    fi
+done
 
 echo "[SUCCESS] Ambiente provisionado com sucesso."
 ```

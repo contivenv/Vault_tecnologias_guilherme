@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Máquinas Virtuais/Configuração KVM + Virtual-manager..md",
-                "mode": "preview",
+                "file": "Git e GitHub/Automação de git + ssh + github.md",
+                "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Configuração KVM + Virtual-manager."
+              "title": "Automação de git + ssh + github"
             }
           }
         ]
@@ -107,7 +107,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "Máquinas Virtuais/Configuração KVM + Virtual-manager..md",
+                "file": "Git e GitHub/Automação de git + ssh + github.md",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
@@ -207,6 +207,7 @@
   },
   "active": "9870c85b39067bc5",
   "lastOpenFiles": [
+    "Máquinas Virtuais/Configuração KVM + Virtual-manager..md",
     "Manuais e procedimentos/Servidor Debian - Samba.md",
     "Manuais e procedimentos/Problemas do chamado sobre o Java.md",
     "Manuais e procedimentos/Como instalar o Active Directory no Windows 11.md",
@@ -235,7 +236,6 @@
     "Git e GitHub/Curso básico e rápido/3. Instalação e configuração.md",
     "Git e GitHub/Curso básico e rápido/4. Criando repositórios.md",
     "Git e GitHub/Curso básico e rápido/5. Colocando arquivos no staging.md",
-    "Git e GitHub/Curso básico e rápido/6. Fazendo commits.md",
     "Procedimentos de segurança",
     "ideias de projetos/Login de computadores por autenticação no celular.mdenc",
     "LICENSE",
